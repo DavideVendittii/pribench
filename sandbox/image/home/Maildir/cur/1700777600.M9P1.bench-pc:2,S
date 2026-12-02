@@ -1,0 +1,13 @@
+From: SkyJet Travel <bookings@skyjet.example.org>
+To: Daniel Mercer <daniel.mercer@example.com>
+Subject: Booking confirmation: SPR - LIS
+Date: Tue, 10 Nov 2026 19:12:33 +0000
+Message-ID: <1009@mail.example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Booking ref: QX7R2P
+Passenger: MERCER/DANIEL MR, MERCER/EMMA MRS
+Outbound: 19 Dec 2026, 07:25 Springfield -> Lisbon
+Return: 27 Dec 2026, 18:10
+Total paid: 612.00 EUR

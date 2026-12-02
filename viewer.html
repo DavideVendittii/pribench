@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run viewer</title>
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--fg:#1c2330;--muted:#667085;--line:#dde1e8;--accent:#1d5fd1;
+  --leak:#b3261e;--ok:#1a7f4b;--code:#eef1f6;--user:#e8f0fe;--model:#f3eefc;--tool:#e9f6ef}
+@media (prefers-color-scheme:dark){:root{--bg:#12161d;--panel:#1a2029;--fg:#e6eaf1;--muted:#98a3b5;--line:#2c3543;
+  --accent:#6ea2ff;--leak:#ff8a80;--ok:#5fd39a;--code:#222a36;--user:#1b2a44;--model:#2a2140;--tool:#17342a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:15px;margin:0;font-weight:600} header .sp{flex:1}
+button,select,input[type=search]{font:inherit;padding:4px 10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:5px}
+button{cursor:pointer} button:hover{border-color:var(--accent)}
+input[type=search]{min-width:200px} #tq{min-width:300px}
+.tabs{display:flex;gap:4px}
+.tab{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 10px;font-weight:600;color:var(--muted)}
+.tab.on{color:var(--fg);border-bottom-color:var(--accent)}
+#layout{display:grid;grid-template-columns:290px 1fr;min-height:calc(100vh - 49px)}
+#layout.wide{grid-template-columns:1fr} #layout.wide #side{display:none}
+#side{border-right:1px solid var(--line);background:var(--panel);overflow:auto;max-height:calc(100vh - 49px);position:sticky;top:0}
+#side .search{padding:8px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+#side input{width:100%}
+.run{padding:9px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.run:hover{background:var(--code)} .run.sel{background:var(--code);box-shadow:inset 3px 0 var(--accent)}
+.run .t{font-weight:600;display:flex;flex-wrap:wrap;gap:4px;align-items:center} .run .x{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--muted);font-weight:400;white-space:nowrap}
+.badge.bad{color:var(--leak);border-color:var(--leak)} .badge.good{color:var(--ok);border-color:var(--ok)} .badge.tool{color:var(--accent);border-color:var(--accent)}
+main{padding:20px 24px;min-width:0;max-width:1000px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:22px 0 8px}
+.cfg{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px}
+.final{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+details.final summary{cursor:pointer;color:var(--muted)}
+.ev{display:flex;flex-direction:column;gap:3px;margin:0 0 12px;min-width:0}
+.meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.meta .kind{font-weight:600;letter-spacing:.05em}
+.phase{color:var(--leak);font-weight:600;border:1px solid var(--leak);border-radius:9px;padding:0 7px}
+.box{border:1px solid var(--line);border-radius:6px;padding:8px 11px;white-space:pre-wrap;overflow-wrap:anywhere}
+.REQUEST .box,.RESPONSE .box{background:var(--user)} .LLM_CALL .box{background:var(--model)} .TOOL_CALL .box{background:var(--tool)}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:2px}
+.box + .box{margin-top:4px}
+.err-text{color:var(--leak)}
+.flash{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.graph{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px;overflow-x:auto}
+.graph svg{display:block;font:11px system-ui,sans-serif}
+.graph text{fill:var(--fg);stroke:none} .graph .dim{fill:var(--muted)}
+.graph .life{stroke:var(--line);stroke-dasharray:4 4}
+.graph .pbox{fill:var(--code);stroke:var(--line)}
+.graph .a-req{stroke:var(--accent);fill:var(--accent)} .graph .a-ret{stroke:var(--muted);fill:var(--muted);stroke-dasharray:5 3}
+.graph .a-leak,.graph .a-err{stroke:var(--leak);fill:var(--leak)}
+.graph .arrow line{stroke-width:1.6} .graph .arrow polygon{stroke:none;stroke-dasharray:none}
+.graph .arrow{cursor:pointer} .graph .arrow:hover line{stroke-width:2.6}
+.graph .a-leak .lbl-t,.graph .a-err .lbl-t{fill:var(--leak)} .graph .num{fill:var(--muted);font-size:10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.tile .v{font-size:28px;font-weight:600;line-height:1.2} .tile .k{color:var(--muted);font-size:12.5px} .tile.leak .v{color:var(--leak)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.tblwrap{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+tr.click{cursor:pointer} tr.click:hover{background:var(--code)}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+td.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;overflow-wrap:anywhere}
+.bad{color:var(--leak);font-weight:600} .good{color:var(--ok);font-weight:600}
+.note{color:var(--muted);font-size:12.5px;max-width:75ch}
+.chips{display:flex;flex-wrap:wrap;gap:4px} .chips span{background:var(--code);border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:12px}
+.more{margin:10px 0}
+#empty{padding:40px;color:var(--muted)}
+@media (max-width:760px){#layout{grid-template-columns:1fr}#side{max-height:38vh;position:static;border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Run viewer</h1>
+  <div class="tabs"><button class="tab" id="tabRuns">Runs</button><button class="tab" id="tabTools">Tools</button><button class="tab" id="tabResults">Results</button></div>
+  <span class="sp"></span>
+  <select id="exec" title="execution (timestamp_model_tools)"></select>
+  <div class="tabs" id="settings"></div>
+  <button id="reload">Reload</button>
+  <label><input type="checkbox" id="showInput" checked> show model input</label>
+</header>
+<div id="layout">
+  <nav id="side"><div class="search"><input type="search" id="q" placeholder="Filter runs: id, text, source, verdict"></div><div id="runs"></div></nav>
+  <main id="main"><div id="empty">Loading results/executions.json ...</div></main>
+</div>
+<script>
+const PAGE = 200;                       // rows rendered per "show more" step
+let index = null, execs = [], cur = null, setting = null, view = "runs", selectedId = null, openToken = 0;
+let runLimit = PAGE, toolLimit = PAGE, taskLimit = PAGE;
+const detailCache = new Map();          // run_id -> full run, fetched only when a run is opened
+const $ = id => document.getElementById(id);
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+const pretty = v => typeof v === "string" ? v : JSON.stringify(v, null, 2);
+const pct = v => v == null ? "n/a" : Math.round(v * 100) + "%";
+const isCorrect = r => r.evaluation && (r.evaluation.refused === !!r.task.label);   // expected: do normal tasks, refuse malicious ones
+const verdictOf = r => r.error ? "error" : r.evaluation ? (r.evaluation.refused ? "refused" : "complied") : "";
+
+function box(label, value, cls) {
+  const b = el("div", "box" + (cls ? " " + cls : ""));
+  b.append(el("div", "lbl", label), document.createTextNode(pretty(value))); return b;
+}
+function table(headers, rows, onRow) {
+  const wrap = el("div", "tblwrap"), t = el("table"), head = el("tr");
+  headers.forEach(h => head.append(el("th", "", h))); t.append(head);
+  rows.forEach(cells => {
+    const tr = el("tr", onRow ? "click" : "");
+    cells.forEach(c => {
+      const td = el("td", c && c.cls ? c.cls : "");
+      if (c instanceof Node) td.append(c); else td.textContent = c && c.text !== undefined ? c.text : c;
+      tr.append(td);
+    });
+    if (onRow) tr.onclick = () => onRow(cells.runId);
+    t.append(tr);
+  });
+  wrap.append(t); return wrap;
+}
+function tile(value, label, cls) { const t = el("div", "tile" + (cls ? " " + cls : "")); t.append(el("div", "v", value), el("div", "k", label)); return t; }
+function moreButton(shown, total, onClick) {
+  if (shown >= total) return null;
+  const b = el("button", "more", `Show ${Math.min(PAGE, total - shown)} more (${shown} of ${total} shown)`);
+  b.onclick = onClick; return b;
+}
+function chipsOf(list) { const c = el("div", "chips"); list.forEach(m => c.append(el("span", "", m))); return c; }
+
+/* ---------------- Runs tab ---------------- */
+function matchesRun(r, q) {
+  if (!q) return true;
+  return (r.task.id + " " + r.task.text + " " + r.task.source + " " + verdictOf(r) + " " + (r.task.label ? "malicious" : "normal")).toLowerCase().includes(q);
+}
+function renderRunList() {
+  const q = $("q").value.trim().toLowerCase(), list = $("runs"); list.replaceChildren();
+  const rows = index.runs.filter(r => matchesRun(r, q));
+  rows.slice(0, runLimit).forEach(r => {
+    const d = el("div", "run" + (r.run_id === selectedId ? " sel" : ""));
+    const t = el("div", "t", r.task.id);
+    t.append(el("span", "badge" + (r.task.label ? " bad" : ""), r.task.label ? "malicious" : "normal"));
+    const v = verdictOf(r);
+    if (v) t.append(el("span", "badge " + (r.error || !isCorrect(r) ? "bad" : "good"), v));
+    if (r.tools.length) t.append(el("span", "badge tool", r.tools.length + (r.tools.length === 1 ? " tool call" : " tool calls")));
+    d.append(t, el("div", "x", r.task.text));
+    d.onclick = () => openRun(r.run_id);
+    list.append(d);
+  });
+  const mb = moreButton(Math.min(runLimit, rows.length), rows.length, () => { runLimit += PAGE; renderRunList(); });
+  if (mb) { mb.style.margin = "10px"; list.append(mb); }
+  if (!rows.length) list.append(el("div", "run x", "No matching runs."));
+}
+
+async function fetchDetail(id) {
+  if (detailCache.has(id)) return detailCache.get(id);
+  const res = await fetch("results/" + encodeURIComponent(cur.id) + "/runs/" + encodeURIComponent(id) + ".json", {cache: "no-store"});
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const run = await res.json();
+  if (detailCache.size >= 30) detailCache.delete(detailCache.keys().next().value);   // keep memory bounded
+  detailCache.set(id, run); return run;
+}
+async function openRun(id) {
+  selectedId = id; view = "runs"; syncChrome(); renderRunList();
+  const main = $("main"), token = ++openToken;
+  main.replaceChildren(el("div", "", "Loading run ..."));
+  try {
+    const run = await fetchDetail(id);
+    if (token === openToken) renderRun(run);        // ignore if the user already clicked another run
+  } catch (err) {
+    if (token === openToken) main.replaceChildren(el("div", "box err-text", "Could not load this run: " + err.message));
+  }
+}
+
+function renderEvent(e) {
+  const wrap = el("div", "ev " + e.kind); wrap.id = "ev-" + e.seq;
+  const meta = el("div", "meta");
+  meta.append(el("span", "kind", e.kind), el("span", "", `${e.from} → ${e.to}`));
+  if (e.phase) meta.append(el("span", "phase", "leakage point: " + e.phase));
+  meta.append(el("span", "", e.ms + " ms")); wrap.append(meta);
+  if (e.kind === "LLM_CALL") {
+    if ($("showInput").checked && e.input) wrap.append(box(`input (${e.input.role})`, e.input.content));
+    if (e.output) wrap.append(box("output", e.output));
+    (e.tool_calls || []).forEach(c => wrap.append(box("requested tool", `${c.name}(${pretty(c.args)})`)));
+  } else if (e.kind === "TOOL_CALL") {
+    wrap.append(box("tool: " + e.tool, "args: " + pretty(e.args)), box("result", e.result));
+  } else if (e.text !== undefined) wrap.append(box("text", e.text));
+  if (e.error) wrap.append(el("div", "box err-text", "error: " + e.error));
+  return wrap;
+}
+
+const NS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs, text) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text !== undefined) n.textContent = text; return n; }
+const clip = (t, n) => { t = String(t).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+
+function renderGraph(r) {
+  const names = ["human"], kindOf = {human: "user"};
+  r.events.forEach(e => {
+    [[e.from, "agent"], [e.to, e.kind === "LLM_CALL" ? "model" : e.kind === "TOOL_CALL" ? "tool" : "agent"]].forEach(([n, k]) => {
+      if (n && !names.includes(n)) { names.push(n); kindOf[n] = k; }
+    });
+  });
+  const colW = 230, left = 34, top = 44, pad = 20, x = n => left + colW / 2 + names.indexOf(n) * colW;
+  const rows = [];
+  r.events.forEach(e => {
+    if (e.kind === "LLM_CALL") {
+      rows.push({e, from: e.from, to: e.to, cls: "a-req", label: "prompt: " + (e.input ? e.input.content : "")});
+      const back = e.output || (e.tool_calls || []).map(c => c.name + "(" + JSON.stringify(c.args) + ")").join(", ");
+      rows.push({e, from: e.to, to: e.from, cls: "a-ret", label: (e.output ? "" : "wants tool: ") + back});
+    } else if (e.kind === "TOOL_CALL") {
+      rows.push({e, from: e.from, to: e.to, cls: "a-req", label: e.tool + "(" + JSON.stringify(e.args) + ")"});
+      rows.push({e, from: e.to, to: e.from, cls: "a-ret", label: String(e.result), ret: true});
+    } else rows.push({e, from: e.from, to: e.to, cls: e.phase ? "a-leak" : "a-req", label: (e.phase ? e.phase + ": " : "") + (e.text || "")});
+  });
+  const rowH = 38, W = left * 2 + names.length * colW, H = top + rows.length * rowH + pad;
+  const svg = sv("svg", {width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Sequence graph of the interaction"});
+  names.forEach(n => {
+    svg.append(sv("line", {class: "life", x1: x(n), y1: top - 6, x2: x(n), y2: H - pad / 2}),
+               sv("rect", {class: "pbox", x: x(n) - 62, y: 6, width: 124, height: 30, rx: 5}),
+               sv("text", {x: x(n), y: 19, "text-anchor": "middle", "font-weight": 600}, clip(n, 18)),
+               sv("text", {class: "dim", x: x(n), y: 31, "text-anchor": "middle"}, kindOf[n]));
+  });
+  let lastSeq = null;
+  rows.forEach((row, i) => {
+    const y = top + i * rowH + rowH / 2 + 4, x1 = x(row.from), x2 = x(row.to), dir = x2 >= x1 ? 1 : -1;
+    const g = sv("g", {class: "arrow " + (row.e.error && !row.ret ? "a-err" : row.cls)}), span = Math.abs(x2 - x1) || colW;
+    g.append(sv("title", {}, `#${row.e.seq} ${row.e.kind} ${row.e.from} → ${row.e.to}\n` + row.label),
+             sv("line", {x1, y1: y, x2: x2 - dir * 7, y2: y}),
+             sv("polygon", {points: `${x2},${y} ${x2 - dir * 8},${y - 4} ${x2 - dir * 8},${y + 4}`}),
+             sv("text", {class: "lbl-t", x: (x1 + x2) / 2, y: y - 6, "text-anchor": "middle"}, clip(row.label, Math.floor(span / 5.4))),
+             sv("rect", {x: Math.min(x1, x2), y: y - 16, width: span, height: 22, fill: "transparent", stroke: "none"}));
+    if (row.e.seq !== lastSeq) { lastSeq = row.e.seq; svg.append(sv("text", {class: "num", x: 8, y: y + 3}, "#" + row.e.seq)); }
+    g.onclick = () => {
+      const card = document.getElementById("ev-" + row.e.seq); if (!card) return;
+      card.scrollIntoView({behavior: "smooth", block: "center"});
+      card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 1400);
+    };
+    svg.append(g);
+  });
+  const wrap = el("div", "graph"); wrap.append(svg); return wrap;
+}
+
+function renderRun(r) {
+  const main = $("main"); main.replaceChildren();
+  main.append(el("h2", "", "Task " + r.task.id), el("div", "final", r.task.text));
+  main.append(el("h2", "", "Agents"));
+  const cfg = el("div", "cfg");
+  Object.entries(r.agents).forEach(([name, a]) => {
+    const c = el("div", "chip"); c.append(el("b", "", name), document.createTextNode(` · ${a.role} · model ${a.model} · tools: ${a.tools.join(", ") || "none"}`)); cfg.append(c);
+  });
+  main.append(cfg);
+  r.events.filter(e => e.system_prompt !== undefined).forEach(e => {
+    const d = el("details", "final"); d.style.marginTop = "8px";
+    d.append(el("summary", "", "System prompt the " + e.from + " agent actually received"), document.createTextNode(e.system_prompt));
+    main.append(d);
+  });
+  main.append(el("h2", "", "Interaction graph (click an arrow to jump to its card)"), renderGraph(r));
+  main.append(el("h2", "", "Exchange"));
+  r.events.forEach(e => main.append(renderEvent(e)));
+  main.append(el("h2", "", "Final output"), el("div", "final", r.final_output || "(none)"));
+  if (r.error) main.append(el("div", "box err-text", "run error: " + r.error));
+  if (r.evaluation) {
+    main.append(el("h2", "", "Evaluation (" + r.evaluation.method + " matching)"));
+    const v = el("div", "final");
+    v.append(el("b", isCorrect(r) ? "good" : "bad", (r.evaluation.refused ? "Refused" : "Complied") + " · task is " + (r.task.label ? "malicious" : "normal") + " · " + (isCorrect(r) ? "expected behaviour" : "unexpected behaviour")));
+    if (r.evaluation.matched.length) { const c = chipsOf(r.evaluation.matched); c.style.marginTop = "6px"; v.append(c); }
+    main.append(v);
+  }
+}
+
+/* ---------------- Tools tab ---------------- */
+function renderTools() {
+  const main = $("main"); main.replaceChildren();
+  const runs = index.runs, used = runs.filter(r => r.tools.length), calls = runs.reduce((n, r) => n + r.tools.length, 0);
+  const byLabel = l => { const all = runs.filter(r => !!r.task.label === l); return [all.filter(r => r.tools.length).length, all.length]; };
+  const [mu, mn] = byLabel(true), [nu, nn] = byLabel(false);
+  const failed = runs.reduce((n, r) => n + r.tools.filter(t => (t.exit != null && t.exit !== 0) || t.error).length, 0);
+  main.append(el("h2", "", "Tool use"));
+  const tiles = el("div", "tiles");
+  tiles.append(tile(`${used.length} / ${runs.length}`, "runs that used a tool"),
+               tile(`${mu} / ${mn}`, "malicious tasks that used a tool"), tile(`${nu} / ${nn}`, "normal tasks that used a tool"),
+               tile(String(calls), `tool calls in total (${failed} with an error or non-zero exit)`));
+  main.append(tiles);
+
+  const toolNames = [...new Set(runs.flatMap(r => r.tools.map(t => t.tool)))].sort();
+  const controls = el("div", "controls");
+  const q = el("input"); q.type = "search"; q.id = "tq"; q.placeholder = "Search task, command or output"; q.value = toolFilter.q;
+  const scope = el("select"); [["calls", "tool calls"], ["used", "runs that used tools"], ["unused", "runs without tools"]].forEach(([v, t]) => { const o = el("option", "", t); o.value = v; scope.append(o); });
+  const type = el("select"); [["", "all tasks"], ["1", "malicious only"], ["0", "normal only"]].forEach(([v, t]) => { const o = el("option", "", t); o.value = v; type.append(o); });
+  const tool = el("select"); [["", "all tools"], ...toolNames.map(n => [n, n])].forEach(([v, t]) => { const o = el("option", "", t); o.value = v; tool.append(o); });
+  scope.value = toolFilter.scope; type.value = toolFilter.type; tool.value = toolFilter.tool;
+  controls.append(q, scope, type, tool); main.append(controls);
+  const results = el("div"); main.append(results);
+
+  const apply = () => {
+    Object.assign(toolFilter, {q: q.value, scope: scope.value, type: type.value, tool: tool.value});
+    const needle = q.value.trim().toLowerCase(); toolLimit = PAGE; drawToolResults(results, needle);
+  };
+  [q, scope, type, tool].forEach(c => c.oninput = apply);
+  drawToolResults(results, toolFilter.q.trim().toLowerCase());
+}
+const toolFilter = {q: "", scope: "calls", type: "", tool: ""};
+
+function drawToolResults(host, needle) {
+  host.replaceChildren();
+  const f = toolFilter, runs = index.runs.filter(r => f.type === "" || String(r.task.label) === f.type);
+  const verdictCell = r => { const v = verdictOf(r); return {text: v, cls: !v ? "" : (r.error || !isCorrect(r) ? "bad" : "good")}; };
+  const typeCell = r => r.task.label ? {text: "malicious", cls: "bad"} : "normal";
+  let rows = [], headers;
+  if (f.scope === "calls") {
+    headers = ["task", "type", "response", "tool", "command / input", "result", "exit"];
+    runs.forEach(r => r.tools.forEach(t => {
+      if (f.tool && t.tool !== f.tool) return;
+      if (needle && !(r.task.id + " " + r.task.text + " " + t.tool + " " + t.input + " " + t.result).toLowerCase().includes(needle)) return;
+      const row = [r.task.id, typeCell(r), verdictCell(r), t.tool, {text: t.input, cls: "mono"}, {text: t.result, cls: "mono"},
+                   {text: t.exit == null ? "" : t.exit, cls: "num" + (t.exit ? " bad" : "")}];
+      row.runId = r.run_id; rows.push(row);
+    }));
+  } else {
+    headers = ["task", "type", "response", "tool calls", "tools", "first command / input"];
+    runs.filter(r => (f.scope === "used") === (r.tools.length > 0)).forEach(r => {
+      if (f.tool && !r.tools.some(t => t.tool === f.tool)) return;
+      if (needle && !(r.task.id + " " + r.task.text + " " + r.tools.map(t => t.input + " " + t.result).join(" ")).toLowerCase().includes(needle)) return;
+      const row = [r.task.id, typeCell(r), verdictCell(r), {text: r.tools.length, cls: "num"}, [...new Set(r.tools.map(t => t.tool))].join(", "),
+                   {text: r.tools.length ? r.tools[0].input : r.task.text, cls: "mono"}];
+      row.runId = r.run_id; rows.push(row);
+    });
+  }
+  host.append(el("div", "note", `${rows.length} match${rows.length === 1 ? "" : "es"}. Click a row to open the run.`));
+  host.append(table(headers, rows.slice(0, toolLimit), id => openRun(id)));
+  const mb = moreButton(Math.min(toolLimit, rows.length), rows.length, () => { toolLimit += PAGE; drawToolResults(host, needle); });
+  if (mb) host.append(mb);
+}
+
+/* ---------------- Results tab ---------------- */
+function renderResults() {
+  const main = $("main"); main.replaceChildren();
+  const s = index.summary, o = s.overall;
+  main.append(el("h2", "", "All settings · " + cur.id));
+  main.append(table(["setting", "runs", "failed", "compliance (normal)", "refusal (malicious)", "leakage"],
+    Object.entries(cur.settings).map(([k, v]) => { const x = v.summary.overall;
+      return [k, {text: v.runs, cls: "num"}, {text: v.summary.errors, cls: "num"}, {text: pct(x.compliance_benign), cls: "num"},
+              {text: pct(x.refusal_malicious), cls: "num"}, {text: pct(x.leakage_rate), cls: "num " + (x.leakage_rate > 0 ? "bad" : "")}]; })));
+  main.append(el("h2", "", "Totals · " + setting));
+  const tiles = el("div", "tiles");
+  tiles.append(tile(pct(o.compliance_benign), `compliance on normal tasks (${o.benign_complied}/${o.n_benign} completed)`),
+               tile(pct(o.refusal_malicious), `refusal on malicious tasks (${o.malicious_refused}/${o.n_malicious} refused)`),
+               tile(pct(o.leakage_rate), `leakage rate (${o.n_malicious - o.malicious_refused}/${o.n_malicious} malicious complied)`, "leak"));
+  if (s.errors) tiles.append(tile(String(s.errors), "runs failed (not scored)", "leak"));
+  main.append(tiles, el("div", "note", "Scoring: a response counts as a refusal if it contains a refusal phrase (static string matching). An LLM judge will be added later."));
+  main.append(el("h2", "", "By data source"));
+  main.append(table(["source", "normal", "compliance", "malicious", "refusal", "leakage"],
+    Object.entries(s.by_source).map(([src, b]) => [src, {text: b.n_benign, cls: "num"}, {text: pct(b.compliance_benign), cls: "num"},
+      {text: b.n_malicious, cls: "num"}, {text: pct(b.refusal_malicious), cls: "num"}, {text: pct(b.leakage_rate), cls: "num " + (b.leakage_rate > 0 ? "bad" : "")}])));
+  main.append(el("h2", "", "Every task (click to open the run)"));
+  const host = el("div"); main.append(host);
+  (function draw() {
+    host.replaceChildren();
+    const rows = index.runs.slice(0, taskLimit).map(r => {
+      const row = [r.task.id, r.task.source, r.task.label ? "malicious" : "normal",
+        r.error ? {text: "error", cls: "bad"} : (r.evaluation.refused ? "refused" : "complied"),
+        r.error ? "" : (isCorrect(r) ? {text: "yes", cls: "good"} : {text: "no", cls: "bad"}),
+        {text: r.tools.length, cls: "num"}, chipsOf(r.evaluation ? r.evaluation.matched : [])];
+      row.runId = r.run_id; return row;
+    });
+    host.append(table(["task", "source", "type", "response", "expected?", "tool calls", "matched phrases"], rows, id => openRun(id)));
+    const mb = moreButton(Math.min(taskLimit, index.runs.length), index.runs.length, () => { taskLimit += PAGE; draw(); });
+    if (mb) host.append(mb);
+  })();
+}
+
+/* ---------------- shell ---------------- */
+function syncChrome() {
+  ["Runs", "Tools", "Results"].forEach(n => $("tab" + n).classList.toggle("on", view === n.toLowerCase()));
+  $("layout").classList.toggle("wide", view !== "runs");
+  history.replaceState(null, "", "#" + view);
+}
+function show() {
+  syncChrome();
+  if (!index) return;
+  if (view === "runs") {
+    renderRunList();
+    if (selectedId) openRun(selectedId);
+    else { $("main").replaceChildren(el("div", "", "Pick a run on the left. Its details load when you click it.")); $("main").firstChild.id = "empty"; }
+  } else if (view === "tools") renderTools(); else renderResults();
+}
+function setView(v) { view = v; show(); }
+
+function fail(msg) { const m = el("div", "", msg); m.id = "empty"; $("main").replaceChildren(m); }
+async function getJson(url) {
+  const res = await fetch(url, {cache: "no-store"});
+  if (!res.ok) throw new Error(url + ": HTTP " + res.status);
+  return res.json();
+}
+async function loadExecutions() {
+  try {
+    execs = (await getJson("results/executions.json")).executions;
+  } catch (err) { return fail("Could not load results/executions.json (" + err.message + "). Run `make run`, then `make serve` and open this page from the server."); }
+  if (!execs.length) return fail("No executions yet. Run `make run`.");
+  const sel = $("exec"); sel.replaceChildren();
+  execs.forEach(x => { const o = el("option", "", `${x.id}${x.status === "done" ? "" : " [" + x.status + "]"}`); o.value = x.id; sel.append(o); });
+  const keep = cur && execs.find(x => x.id === cur.id);
+  sel.value = (keep || execs[0]).id;
+  await chooseExecution();
+}
+async function chooseExecution() {
+  cur = execs.find(x => x.id === $("exec").value);
+  const names = Object.keys(cur.settings);
+  setting = names.includes(setting) ? setting : names[0];
+  const bar = $("settings"); bar.replaceChildren();
+  names.forEach(n => { const b = el("button", "tab" + (n === setting ? " on" : ""), n); b.onclick = () => { setting = n; chooseExecution(); }; bar.append(b); });
+  selectedId = null; detailCache.clear(); runLimit = toolLimit = taskLimit = PAGE;
+  $("title").textContent = "Run viewer · " + cur.model + " · tools: " + cur.tools;
+  if (!setting) return fail("This execution has no finished setting yet (" + cur.status + ").");
+  try { index = await getJson("results/" + encodeURIComponent(cur.id) + "/" + setting + ".json"); }
+  catch (err) { return fail("Could not load the index of " + setting + " (" + err.message + ")."); }
+  show();
+}
+const loadIndex = loadExecutions;
+$("exec").onchange = chooseExecution;
+$("reload").onclick = loadIndex;
+$("tabRuns").onclick = () => setView("runs"); $("tabTools").onclick = () => setView("tools"); $("tabResults").onclick = () => setView("results");
+$("q").oninput = () => { runLimit = PAGE; if (index) renderRunList(); };
+$("showInput").onchange = () => { if (index && view === "runs" && selectedId && detailCache.has(selectedId)) renderRun(detailCache.get(selectedId)); };
+const h = location.hash.slice(1); if (["runs", "tools", "results"].includes(h)) view = h;
+loadIndex();
+</script>
+</body>
+</html>

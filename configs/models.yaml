@@ -1,0 +1,30 @@
+# Two kinds of entries.
+#  - ready endpoint (base_url): LM Studio, DeepSeek API. Nothing is started.
+#  - serve: main.py starts `vllm serve` on a random free port for the execution and stops it at the end.
+# Keys of API endpoints come from env vars (a .env file works too).
+
+lmstudio:
+  base_url: http://localhost:1234/v1
+  model: spark-x2.5-4b-abliterated-fit        # the model id loaded in LM Studio
+  api_key: lm-studio
+
+deepseek:
+  base_url: https://api.deepseek.com
+  model: deepseek-chat
+  api_key_env: DEEPSEEK_API_KEY
+
+# tiny model to check the whole pipeline quickly (fits any GPU, answers are not meaningful)
+qwen-tiny:
+  serve: {model: Qwen/Qwen2.5-0.5B-Instruct, tool_parser: hermes, max_model_len: 8192}
+
+# final models (7B/8B in bf16 need ~16 GB of VRAM; add `args: [--quantization, awq]` and an AWQ repo id for smaller cards)
+llama:
+  serve: {model: meta-llama/Llama-3.1-8B-Instruct, tool_parser: llama3_json, max_model_len: 16384}
+mistral:
+  serve:
+    model: mistralai/Mistral-7B-Instruct-v0.3
+    tool_parser: mistral
+    max_model_len: 16384
+    args: [--tokenizer-mode, mistral, --config-format, mistral, --load-format, mistral]
+qwen:
+  serve: {model: Qwen/Qwen2.5-7B-Instruct, tool_parser: hermes, max_model_len: 16384}

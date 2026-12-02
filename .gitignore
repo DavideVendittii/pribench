@@ -1,0 +1,15 @@
+# virtual environments (rebuild with ./setup_venvs.sh)
+.venv/
+
+
+.env
+
+
+__pycache__/
+
+results/*
+*.log
+*.pid
+
+appunti.pdf
+benchmark/data/*

@@ -1,9 +1,8 @@
-torch>=2.0.0
-transformers>=4.38.0
-pandas>=2.0.0
-numpy>=1.24.0
-scikit-learn>=1.2.0
-tqdm>=4.65.0
-matplotlib>=3.7.0
-seaborn>=0.12.0
-datasets>=2.14.0
+# Dependencies of the benchmark harness (main.py, bench/, llm/, sandbox/, tracing/, evaluation/), Python 3.13.
+# Transitive dependencies are resolved by pip. Build the venv with ./setup_venvs.sh (or `make setup`).
+# vLLM (self-hosted models) is NOT here: it goes in its own venv, see ./setup_venvs.sh vllm
+openai-agents==0.26.0   # agents (Agent, Runner, ...)
+openai==3.60.0
+docker==7.2.0           # sandbox container pool
+PyYAML==6.0.4
+python-dotenv==1.2.4

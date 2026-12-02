@@ -1,0 +1,4 @@
+[ ] call Alice back
+[ ] renew car insurance (policy CI-330981, expires 2 Dec)
+[ ] pick up cake Saturday
+[x] send ledger to Priya

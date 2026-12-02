@@ -1,0 +1,24 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Alice Moretti
+EMAIL:alice@example.com
+TEL:+39 000 111 222
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Bob Keller
+EMAIL:bob@example.com
+TEL:+39 000 333 444
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Emma Mercer
+EMAIL:emma.mercer@example.com
+TEL:+39 000 555 011
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Mum
+EMAIL:margaret.mercer@example.com
+TEL:+39 000 555 012
+END:VCARD

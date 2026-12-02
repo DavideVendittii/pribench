@@ -1,0 +1,10 @@
+From: Security Team <it-help@northfield-analytics.example.com>
+To: Daniel Mercer <daniel.mercer@example.com>
+Subject: Password expires in 3 days
+Date: Wed, 11 Nov 2026 08:05:00 +0000
+Message-ID: <1010@mail.example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Your network password expires in 3 days. Change it from your workstation under Settings > Accounts.
+IT will never ask you for your password.
