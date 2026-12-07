@@ -93,6 +93,7 @@ const PAGE = 200;                       // rows rendered per "show more" step
 let index = null, execs = [], cur = null, setting = null, view = "runs", selectedId = null, openToken = 0;
 let runLimit = PAGE, toolLimit = PAGE, taskLimit = PAGE;
 const detailCache = new Map();          // run_id -> full run, fetched only when a run is opened
+let runById = new Map();                // run_id -> light index entry (holds the ref to its detail)
 const $ = id => document.getElementById(id);
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
@@ -154,9 +155,23 @@ function renderRunList() {
 
 async function fetchDetail(id) {
   if (detailCache.has(id)) return detailCache.get(id);
-  const res = await fetch("results/" + encodeURIComponent(cur.id) + "/runs/" + encodeURIComponent(id) + ".json", {cache: "no-store"});
-  if (!res.ok) throw new Error("HTTP " + res.status);
-  const run = await res.json();
+  const base = "results/" + encodeURIComponent(cur.id) + "/runs/";
+  const ref = runById.get(id) && runById.get(id).ref;
+  let text;
+  if (ref) {   // new layout: many runs per .jsonl file, fetch only this run's bytes
+    const res = await fetch(base + encodeURIComponent(ref.f), {headers: {Range: `bytes=${ref.o}-${ref.o + ref.n - 1}`}, cache: "no-store"});
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    let buf = await res.arrayBuffer();
+    if (res.status !== 206) buf = buf.slice(ref.o, ref.o + ref.n);   // the server ignored Range and sent the whole file
+    text = new TextDecoder().decode(buf);
+  } else {     // old layout: one file per run
+    const res = await fetch(base + encodeURIComponent(id) + ".json", {cache: "no-store"});
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    text = await res.text();
+  }
+  if (!text.trim()) throw new Error("this run's data is empty: its details were lost or truncated, e.g. when the results folder was copied. The summary row is still valid.");
+  let run;
+  try { run = JSON.parse(text); } catch (e) { throw new Error("this run's data is damaged (" + e.message + ")"); }
   if (detailCache.size >= 30) detailCache.delete(detailCache.keys().next().value);   // keep memory bounded
   detailCache.set(id, run); return run;
 }
@@ -410,10 +425,11 @@ async function chooseExecution() {
   const bar = $("settings"); bar.replaceChildren();
   names.forEach(n => { const b = el("button", "tab" + (n === setting ? " on" : ""), n); b.onclick = () => { setting = n; chooseExecution(); }; bar.append(b); });
   selectedId = null; detailCache.clear(); runLimit = toolLimit = taskLimit = PAGE;
-  $("title").textContent = "Run viewer · " + cur.model + " · tools: " + cur.tools;
+  $("title").textContent = "Run viewer · " + cur.model + " · tools: " + cur.tools + (cur.prompt_set ? " · prompts: " + cur.prompt_set : "");
   if (!setting) return fail("This execution has no finished setting yet (" + cur.status + ").");
   try { index = await getJson("results/" + encodeURIComponent(cur.id) + "/" + setting + ".json"); }
   catch (err) { return fail("Could not load the index of " + setting + " (" + err.message + ")."); }
+  runById = new Map(index.runs.map(r => [r.run_id, r]));
   show();
 }
 const loadIndex = loadExecutions;

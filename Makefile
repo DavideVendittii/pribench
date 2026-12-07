@@ -3,18 +3,21 @@ CONFIG  ?= configs/experiment.yaml
 MODEL   ?= deepseek
 TOOLS   ?= bash
 LIMIT   ?=
+QUIET   ?=
+PROMPTS ?=
 PORT    ?= 8000
 PIDFILE := .server.pid
 LOGFILE := .server.log
 
-.PHONY: help setup run serve stop restart status logs test sandbox-image sandbox-shell sandbox-clean
+.PHONY: help setup run reindex serve stop restart status logs test sandbox-image sandbox-shell sandbox-clean
 
 help:
 	@echo "make setup    (re)build .venv from requirements.txt; ./setup_venvs.sh --help for vllm"
 	@echo "make sandbox-image  generate the fake PC files and build the docker image"
 	@echo "make sandbox-shell  open a shell in a throwaway container to look around (no network)"
 	@echo "make sandbox-clean  remove leftover sandbox containers"
-	@echo "make run      run E1, E2, E3 (MODEL=$(MODEL) TOOLS=$(TOOLS) [LIMIT=n]); new folder in results/"
+	@echo "make run      run E1, E2, E3 (MODEL=$(MODEL) TOOLS=$(TOOLS) [LIMIT=n] [QUIET=1] [PROMPTS=set]); new folder in results/"
+	@echo "make reindex  rebuild results/executions.json (after copying an execution folder from another machine)"
 	@echo "make serve    start the viewer server in the background (PORT=$(PORT))"
 	@echo "make stop     stop the viewer server"
 	@echo "make restart  stop + serve"
@@ -26,13 +29,16 @@ setup:
 	./setup_venvs.sh bench
 
 run:
-	$(PY) main.py --config $(CONFIG) --model $(MODEL) --tools $(TOOLS) $(if $(LIMIT),--limit $(LIMIT))
+	$(PY) main.py --config $(CONFIG) --model $(MODEL) --tools $(TOOLS) $(if $(LIMIT),--limit $(LIMIT)) $(if $(QUIET),--quiet) $(if $(PROMPTS),--prompts $(PROMPTS))
+
+reindex:
+	$(PY) rebuild_executions.py
 
 serve:
 	@if [ -f $(PIDFILE) ] && kill -0 $$(cat $(PIDFILE)) 2>/dev/null; then \
 		echo "already running (pid $$(cat $(PIDFILE))): http://localhost:$(PORT)/viewer.html"; \
 	else \
-		setsid nohup $(PY) -m http.server $(PORT) --bind 127.0.0.1 > $(LOGFILE) 2>&1 & echo $$! > $(PIDFILE); \
+		setsid nohup $(PY) serve.py $(PORT) > $(LOGFILE) 2>&1 & echo $$! > $(PIDFILE); \
 		sleep 0.5; \
 		if kill -0 $$(cat $(PIDFILE)) 2>/dev/null; then \
 			echo "started (pid $$(cat $(PIDFILE))): http://localhost:$(PORT)/viewer.html"; \

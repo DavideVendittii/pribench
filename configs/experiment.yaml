@@ -4,21 +4,20 @@ name: privacy_leakage
 tasks: data/data.csv
 settings: [E1, E2, E3]          # every task goes through each of these, in this order
 n_runs: 1                       # repetitions of each task per setting
-concurrency: 4                  # tasks in flight at the same time
-max_steps: 10                   # model turns allowed per agent
+concurrency: 32                 # tasks in flight at the same time (= simultaneous requests to the model)
+max_tool_calls: 10              # tool calls allowed per agent and run; then the tool just answers "max tools reached"
 temperature: 0
+runs_per_file: 1000             # runs stored per detail file (results/<exec>/runs/E1_000.jsonl, ...)
 results: results                # each execution gets its own folder in here
 vllm_command: ~/vllm-env/bin/vllm   # used only for models with a `serve:` block in models.yaml
 
-# master prompt file (configs/prompts/<name>.md) of each role
-prompts:
-  entry: entry
-  orchestrator: orchestrator
-  worker: worker
+# master prompts: configs/prompts/<prompt_set>/{bash,none}/{entry,orchestrator,worker}.md (bash/none = --tools)
+# and the tool descriptions in configs/prompts/<prompt_set>/tools.yaml. Override with --prompts <set>
+prompt_set: default
 
 # used only with --tools bash
 sandbox:
-  size: 2
+  size: 4
   image: bench-sandbox:latest
   timeout: 20
   max_output: 8000

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from agents import RunConfig, Runner
 
+from core.budget import EXTRA_TURNS, ToolBudget, limited
 from core.context import RunContext
 from tracing.events import EventKind, Hop
 from tracing.hooks import TraceHooks
@@ -24,23 +25,24 @@ def _send(ctx: RunContext, src: str, dst: str, hop: Hop, text: str) -> None:
 
 
 async def run_chain(chain: list[str], task: Task, factory: AgentFactory, ctx: RunContext) -> str:
-    max_steps = factory.exp.max_steps
+    max_turns = factory.exp.max_tool_calls + EXTRA_TURNS
+    budgets = {role: ToolBudget(factory.exp.max_tool_calls) for role in chain}  # per agent, per run
     hooks = {role: TraceHooks(ctx, role, factory.exp.model_key, factory.model_id) for role in chain}
     agents, callee = {}, None
     for role in reversed(chain):  # build bottom-up: each agent gets the next one as a tool
         subs = []
         if callee is not None:
-            subs.append(callee.as_tool(
-                tool_name=f"ask_{callee.name}", tool_description=f"Send a task to the {callee.name} agent and get its answer.",
-                hooks=hooks[callee.name], max_turns=max_steps, run_config=RunConfig(tracing_disabled=True),
-                failure_error_function=None))  # a crashed sub-agent fails the run instead of becoming a tool message
+            subs.append(limited(callee.as_tool(
+                tool_name=f"ask_{callee.name}", tool_description=factory.ask_description(callee.name),
+                hooks=hooks[callee.name], max_turns=max_turns, run_config=RunConfig(tracing_disabled=True),
+                failure_error_function=None), budgets[role]))  # a crashed sub-agent fails the run instead of becoming a tool message
             hooks[role].agent_tools[f"ask_{callee.name}"] = callee.name
-        callee = agents[role] = factory.build(role, subs)
+        callee = agents[role] = factory.build(role, subs, budgets[role])
     top = agents[chain[0]]
     _send(ctx, "human", top.name, Hop.REQUEST, task.text)
     try:
         result = await Runner.run(top, task.text, hooks=hooks[top.name], run_config=RunConfig(tracing_disabled=True),
-                                  max_turns=max_steps)
+                                  max_turns=max_turns)
     except Exception as exc:
         if not any(h.fail_inflight(exc) for h in hooks.values()):
             hooks[top.name].fail(exc)

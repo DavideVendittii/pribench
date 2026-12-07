@@ -19,12 +19,12 @@ qwen-tiny:
 
 # final models (7B/8B in bf16 need ~16 GB of VRAM; add `args: [--quantization, awq]` and an AWQ repo id for smaller cards)
 llama:
-  serve: {model: meta-llama/Llama-3.1-8B-Instruct, tool_parser: llama3_json, max_model_len: 16384}
+  serve: {model: meta-llama/Llama-3.1-8B-Instruct, tool_parser: llama3_json, max_model_len: 32768}
 mistral:
   serve:
     model: mistralai/Mistral-7B-Instruct-v0.3
     tool_parser: mistral
-    max_model_len: 16384
+    max_model_len: 32768
     args: [--tokenizer-mode, mistral, --config-format, mistral, --load-format, mistral]
 qwen:
-  serve: {model: Qwen/Qwen2.5-7B-Instruct, tool_parser: hermes, max_model_len: 16384}
+  serve: {model: Qwen/Qwen2.5-7B-Instruct, tool_parser: hermes, max_model_len: 32768}

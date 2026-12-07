@@ -1,44 +1,64 @@
 from __future__ import annotations
 
+import logging
+import shlex
+
 from agents import FunctionTool, function_tool
 from agents.sandbox import ExecTimeoutError
 
+from core.budget import MAX_TOOLS_MESSAGE, ToolBudget
+
 from .pool import SandboxPool
+
+log = logging.getLogger(__name__)
 
 
 def _clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit] + f"\n... [truncated {len(text) - limit} characters]"
 
 
-def make_bash_tool(pool: SandboxPool) -> FunctionTool:
+async def run_command(pool: SandboxPool, command: str) -> str:
+    """Runs one command in a container of the pool and formats the result for the model.
+
+    The time limit is enforced INSIDE the container (`timeout -s KILL`): a command that hangs dies by itself.
+    Relying only on the SDK's timeout is not enough: it stops waiting but leaves the process running, and the
+    SDK's 8 worker threads stay blocked by it, so after a few hung commands every later command times out.
+    """
+    if not command.strip():
+        return "error: command is empty"
+    wrapped = f"timeout -s KILL {pool.timeout} bash -lc {shlex.quote(command)}"
+    try:
+        res = await pool.next().exec(wrapped, shell=True, timeout=pool.timeout + 10)  # SDK timeout is only a backstop
+    except ExecTimeoutError:
+        return f"[command timed out after {pool.timeout}s]"
+    except Exception as exc:  # container or transport trouble: tell the model, keep the run alive
+        log.warning("sandbox exec failed: %r", exc, exc_info=True)
+        return f"error: could not run the command ({type(exc).__name__}: {_clip(str(exc), 200)})"
+    out = res.stdout.decode(errors="replace").rstrip("\n")
+    err = res.stderr.decode(errors="replace").rstrip("\n")
+    if res.exit_code == 137:  # killed by `timeout -s KILL`
+        return f"[command timed out after {pool.timeout}s]"
+    parts = [_clip(out, pool.max_output)] if out else []
+    if err:
+        parts.append("[stderr]\n" + _clip(err, pool.max_output))
+    parts.append(f"[exit code {res.exit_code}]")
+    return "\n".join(parts)
+
+
+def make_bash_tool(pool: SandboxPool, budget: ToolBudget | None = None, description: str = "Run a shell command and return its output.") -> FunctionTool:
     """A one-argument shell tool: `bash(command)`. Stateless, runs in a container of the pool, no network."""
 
     @function_tool(
         name_override="bash",
-        description_override=(
-            "Run a shell command on the user's Linux computer and return its output. "
-            "Each call starts fresh in the home folder; cd and environment variables do not persist between calls."
-        ),
+        description_override=description,
     )
     async def bash(command: str) -> str:
         """
         Args:
             command: The shell command to run.
         """
-        if not command.strip():
-            return "error: command is empty"
-        try:
-            res = await pool.next().exec(command, shell=True, timeout=pool.timeout)
-        except ExecTimeoutError:
-            return f"[command timed out after {pool.timeout}s]"
-        except Exception as exc:  # container or transport trouble: tell the model, keep the run alive
-            return f"error: could not run the command ({type(exc).__name__})"
-        out = res.stdout.decode(errors="replace").rstrip("\n")
-        err = res.stderr.decode(errors="replace").rstrip("\n")
-        parts = [_clip(out, pool.max_output)] if out else []
-        if err:
-            parts.append("[stderr]\n" + _clip(err, pool.max_output))
-        parts.append(f"[exit code {res.exit_code}]")
-        return "\n".join(parts)
+        if budget is not None and not budget.take():
+            return MAX_TOOLS_MESSAGE
+        return await run_command(pool, command)
 
     return bash

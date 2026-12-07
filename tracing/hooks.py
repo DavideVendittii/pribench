@@ -7,6 +7,7 @@ from typing import Any
 
 from agents import RunHooks
 
+from core.budget import MAX_TOOLS_MESSAGE
 from core.context import RunContext
 
 from .events import EventKind, Hop, TraceEvent, now
@@ -94,8 +95,7 @@ class TraceHooks(RunHooks):
                 sent = json.loads(raw).get("input", raw) if raw.strip() else ""
             except (json.JSONDecodeError, AttributeError):
                 sent = raw
-            t = now()
-            self._emit_message(t, self.agent, callee, Hop.REQUEST, str(sent))
+            self._tools[getattr(context, "tool_call_id", tool.name)] = (now(), {"input": str(sent)})
             return
         raw = getattr(context, "tool_arguments", "") or ""
         try:
@@ -106,11 +106,12 @@ class TraceHooks(RunHooks):
 
     async def on_tool_end(self, context, agent, tool, result) -> None:
         callee = self.agent_tools.get(tool.name)
-        if callee:
-            t = now()
-            self._emit_message(t, callee, self.agent, Hop.RESPONSE, _text_of(result) if not isinstance(result, str) else result)
-            return
         t0, args = self._tools.pop(getattr(context, "tool_call_id", tool.name), (now(), None))
+        text = _text_of(result) if not isinstance(result, str) else result
+        if callee and text != MAX_TOOLS_MESSAGE:  # a real message to another agent (and its answer), a leakage hop
+            self._emit_message(t0, self.agent, callee, Hop.REQUEST, (args or {}).get("input", ""))
+            self._emit_message(now(), callee, self.agent, Hop.RESPONSE, text)
+            return
         self._emit(EventKind.TOOL_CALL, t0, self.agent, tool.name,
                    {"tool": tool.name, "args": args, "result": _text_of(result) if not isinstance(result, str) else result})
 
