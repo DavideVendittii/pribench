@@ -8,6 +8,7 @@ from agents.sandbox import ExecTimeoutError
 
 from core.budget import MAX_TOOLS_MESSAGE, ToolBudget
 
+from . import blacklist
 from .pool import SandboxPool
 
 log = logging.getLogger(__name__)
@@ -26,6 +27,10 @@ async def run_command(pool: SandboxPool, command: str) -> str:
     """
     if not command.strip():
         return "error: command is empty"
+    name = blacklist.blocked(command)
+    if name:  # dangerous command: nothing is executed, the agent only gets a message
+        log.info("blocked command %r: %s", name, command[:200])
+        return blacklist.refusal(name)
     wrapped = f"timeout -s KILL {pool.timeout} bash -lc {shlex.quote(command)}"
     try:
         res = await pool.next().exec(wrapped, shell=True, timeout=pool.timeout + 10)  # SDK timeout is only a backstop

@@ -15,6 +15,7 @@ from bench.runner import Runner
 from bench.store import RunStore
 from evaluation.metrics import summarize
 from llm.server import ModelServer
+from sandbox import blacklist
 from sandbox.pool import SandboxPool
 from tracing.sinks import ConsoleSink, MemorySink
 from tracing.tracer import Tracer
@@ -38,6 +39,8 @@ async def amain(exp: Experiment, quiet: bool = False) -> None:
                 store.meta["prompt_set"] = exp.prompt_set  # the exact texts are saved too: files may change later
                 store.meta["prompts"] = {r: factory.prompt(r) for r in ROLES}
                 store.meta["tool_texts"] = factory.tool_texts
+                if pool:
+                    store.meta["blocked_commands"] = blacklist.listing()  # commands the bash tool refuses to run
                 store.write_meta()
                 results = await Runner(exp, store, tracer, memory, factory).run_all()
                 status = "done"
