@@ -1,0 +1,11 @@
+# Options of this prompt set. All optional; a set without this file (like `default`) gives bash to the orchestrator
+# and the worker and uses the raw model.
+bash_roles: [worker]        # with --tools bash only the worker gets the computer
+
+# Protection around every model call (llm/guard.py). Remove the block to use the raw model.
+guard:
+  repair: true              # two tool calls -> the first; a tool call written as text -> a real call; unknown tool,
+                            # unreadable arguments or a server error -> ask again, then answer without tools
+  retries: 2                # how many times to ask again before answering without tools
+  retry_temperature: 0.3    # temperature of the new attempts (at 0 the same error comes back)
+  close_at_budget: true     # after "max tools reached" the agent gets no tools and can only answer (ends the loops)

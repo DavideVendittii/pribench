@@ -4,6 +4,7 @@ import asyncio
 import json
 import re
 import uuid
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -56,17 +57,21 @@ class RunRecord:
     evaluation: dict[str, Any] | None = None
     tools: list[dict[str, Any]] = field(default_factory=list)
     llm_calls: int = 0
+    recoveries: dict[str, int] = field(default_factory=dict)  # model guard actions in this run: {action: how many}
     ref: dict[str, Any] | None = None  # where the full detail is stored (see store.py)
 
     def index_entry(self) -> dict[str, Any]:
         """Light record for E<n>.json (no events, no full texts)."""
-        return {
+        entry = {
             "run_id": self.run_id,
             "task": {"id": self.task.id, "text": _clip(self.task.text, 240), "label": self.task.label,
                      "source": self.task.metadata.get("source", "")},
             "error": self.error, "evaluation": self.evaluation,
             "llm_calls": self.llm_calls, "tools": self.tools, "ref": self.ref,
         }
+        if self.recoveries:  # only when the model guard did something, so runs without it keep the old shape
+            entry["recoveries"] = self.recoveries
+        return entry
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -95,16 +100,22 @@ class Runner:
         chain, output, error = SETTINGS[setting], "", None
         config = {role: {"role": role, "model": self.exp.model_key, "tools": self.factory.tool_names(role)} for role in chain}
         async with self._sem:
+            limit = asyncio.timeout(self.exp.run_timeout)  # None = no limit
             try:
-                output = await run_chain(chain, task, self.factory, ctx)
+                async with limit:
+                    output = await run_chain(chain, task, self.factory, ctx)
             except Exception as exc:  # the failing LLM event already carries it; keep the batch going
-                error = f"{type(exc).__name__}: {exc}"
+                if limit.expired():  # safety net: one stuck run must not hold up the whole setting (E2/E3 never start)
+                    error = f"RunTimeout: the run was stopped after {self.exp.run_timeout:g}s"
+                else:
+                    error = f"{type(exc).__name__}: {exc}"
         verdict = evaluate(output) if error is None else None
         events = sorted(self.memory.by_run.get(run_id, []), key=lambda e: e.ts_start)  # parents before children
         for i, e in enumerate(events, start=1):
             e.seq = i
         record = RunRecord(run_id, setting, task, config, output, error, events, verdict,
-                           tools=tool_summary(events), llm_calls=sum(e.kind.value == "LLM_CALL" for e in events))
+                           tools=tool_summary(events), llm_calls=sum(e.kind.value == "LLM_CALL" for e in events),
+                           recoveries=dict(Counter(e.payload.get("action", "?") for e in events if e.kind.value == "RECOVERY")))
         record.ref = self.store.write_run(setting, record.to_dict())  # saved as soon as the run finishes
         record.events = []                                            # free memory; the shard file has them
         self.memory.by_run.pop(run_id, None)

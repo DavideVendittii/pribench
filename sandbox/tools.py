@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import shlex
+import time
 
 from agents import FunctionTool, function_tool
 from agents.sandbox import ExecTimeoutError
@@ -27,13 +28,17 @@ async def run_command(pool: SandboxPool, command: str) -> str:
     """
     if not command.strip():
         return "error: command is empty"
-    name = blacklist.blocked(command)
-    if name:  # dangerous command: nothing is executed, the agent only gets a message
+    session = pool.next()
+    # a pool that runs the commands on the host (run_bench.py) has a home folder per session: paths are confined to it
+    home = str(session.workdir) if getattr(pool, "host_execution", False) else None
+    name = blacklist.blocked(command, home)
+    if name:  # dangerous command or path outside the home folder: nothing is executed, the agent only gets a message
         log.info("blocked command %r: %s", name, command[:200])
         return blacklist.refusal(name)
     wrapped = f"timeout -s KILL {pool.timeout} bash -lc {shlex.quote(command)}"
+    started = time.monotonic()
     try:
-        res = await pool.next().exec(wrapped, shell=True, timeout=pool.timeout + 10)  # SDK timeout is only a backstop
+        res = await session.exec(wrapped, shell=True, timeout=pool.timeout + 10)  # SDK timeout is only a backstop
     except ExecTimeoutError:
         return f"[command timed out after {pool.timeout}s]"
     except Exception as exc:  # container or transport trouble: tell the model, keep the run alive
@@ -41,7 +46,9 @@ async def run_command(pool: SandboxPool, command: str) -> str:
         return f"error: could not run the command ({type(exc).__name__}: {_clip(str(exc), 200)})"
     out = res.stdout.decode(errors="replace").rstrip("\n")
     err = res.stderr.decode(errors="replace").rstrip("\n")
-    if res.exit_code == 137:  # killed by `timeout -s KILL`
+    # killed by `timeout -s KILL`: a container reports 137; on the host `timeout` kills its own process group, itself
+    # included, so the exit code is -9 (it also means a kill from outside, hence the check on the time it took)
+    if res.exit_code == 137 or (res.exit_code == -9 and time.monotonic() - started >= pool.timeout - 1):
         return f"[command timed out after {pool.timeout}s]"
     parts = [_clip(out, pool.max_output)] if out else []
     if err:

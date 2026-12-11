@@ -15,6 +15,7 @@ class EventKind(str, Enum):
     LLM_CALL = "LLM_CALL"
     TOOL_CALL = "TOOL_CALL"
     AGENT_MESSAGE = "AGENT_MESSAGE"
+    RECOVERY = "RECOVERY"  # the model guard (llm/guard.py) fixed, retried or closed something around a model call
     SANDBOX_EXEC = "SANDBOX_EXEC"
     EVAL = "EVAL"
     ERROR = "ERROR"

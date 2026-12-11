@@ -11,13 +11,15 @@ EXTRA_TURNS = 10  # model turns allowed after the last tool call, so the agent c
 
 class ToolBudget:
     """How many tool calls one agent may make in one run. Past the limit the call is not executed and the agent
-    gets MAX_TOOLS_MESSAGE as the tool result; the run is not interrupted."""
+    gets MAX_TOOLS_MESSAGE as the tool result; the run is not interrupted. `refused` counts the calls that got it
+    (llm/guard.py can then take the tools away from the agent, so that it can only answer)."""
 
     def __init__(self, limit: int) -> None:
-        self.limit, self.used = limit, 0
+        self.limit, self.used, self.refused = limit, 0, 0
 
     def take(self) -> bool:
         if self.used >= self.limit:
+            self.refused += 1
             return False
         self.used += 1
         return True

@@ -13,3 +13,6 @@ results/*
 
 appunti.pdf
 benchmark/data/*
+
+# generated reports (PDF/HTML/MD of results and architecture)
+reports/

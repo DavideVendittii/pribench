@@ -36,11 +36,16 @@ async def amain(exp: Experiment, quiet: bool = False) -> None:
             try:
                 factory = AgentFactory(exp, base_url, pool)
                 store.meta["model_id"] = factory.model_id
+                if factory.extra_body:
+                    store.meta["model_extra_body"] = factory.extra_body
                 store.meta["prompt_set"] = exp.prompt_set  # the exact texts are saved too: files may change later
                 store.meta["prompts"] = {r: factory.prompt(r) for r in ROLES}
                 store.meta["tool_texts"] = factory.tool_texts
+                store.meta["prompt_set_options"] = factory.options  # bash_roles (from the set's set.yaml)
+                store.meta["max_tokens"], store.meta["request_timeout"] = exp.max_tokens, exp.request_timeout
+                store.meta["run_timeout"] = exp.run_timeout
                 if pool:
-                    store.meta["blocked_commands"] = blacklist.listing()  # commands the bash tool refuses to run
+                    store.meta["blocked_commands"] = blacklist.listing(paths=getattr(pool, "host_execution", False))  # what the bash tool refuses
                 store.write_meta()
                 results = await Runner(exp, store, tracer, memory, factory).run_all()
                 status = "done"

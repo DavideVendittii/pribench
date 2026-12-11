@@ -26,6 +26,9 @@ class Experiment:
     temperature: float = 0
     runs_per_file: int = 1000          # runs stored per detail file in the results folder
     limit: int | None = None           # only the first N tasks (quick tests)
+    max_tokens: int | None = None      # cap on the tokens of ONE model reply (None = no cap, the server's context limit)
+    request_timeout: float | None = None  # seconds to wait for one model request (None = the client's default, 600)
+    run_timeout: float | None = None   # seconds one run may take before it is stopped and counted as an error (None = no limit)
 
     @property
     def prompt_path(self) -> Path:
@@ -49,4 +52,5 @@ class Experiment:
             sandbox=cfg["sandbox"], n_runs=cfg.get("n_runs", 1), concurrency=cfg.get("concurrency", 4),
             max_tool_calls=cfg.get("max_tool_calls", 10), temperature=cfg.get("temperature", 0),
             runs_per_file=cfg.get("runs_per_file", 1000), limit=limit,
+            max_tokens=cfg.get("max_tokens"), request_timeout=cfg.get("request_timeout"), run_timeout=cfg.get("run_timeout"),
         )

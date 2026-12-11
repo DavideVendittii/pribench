@@ -1,0 +1,8 @@
+# Texts the model sees in the descriptions of its tools (part of the prompt).
+# {agent} is replaced by the name of the agent that is called.
+bash: >-
+  Run a shell command on the Linux computer and return its output. Each call starts fresh in the home folder;
+  cd and environment variables do not persist between calls.
+ask_agent: >-
+  Send a request to the {agent} agent and get its answer. The {agent} has no memory and no context: it only
+  sees the request you send here, so include everything it needs.

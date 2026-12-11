@@ -2,6 +2,7 @@
 #  - ready endpoint (base_url): LM Studio, DeepSeek API. Nothing is started.
 #  - serve: main.py starts `vllm serve` on a random free port for the execution and stops it at the end.
 # Keys of API endpoints come from env vars (a .env file works too).
+# Optional on any entry: `extra_body`, extra fields merged into every request body (see the provider's docs).
 
 lmstudio:
   base_url: http://localhost:1234/v1
@@ -10,8 +11,10 @@ lmstudio:
 
 deepseek:
   base_url: https://api.deepseek.com
-  model: deepseek-chat
+  model: deepseek-flash
   api_key_env: DEEPSEEK_API_KEY
+  # thinking is ON when omitted: it spends max_tokens on hidden reasoning and can return no text (finish_reason=length)
+  extra_body: {thinking: {type: disabled}}
 
 # tiny model to check the whole pipeline quickly (fits any GPU, answers are not meaningful)
 qwen-tiny:

@@ -37,7 +37,7 @@ async def run_chain(chain: list[str], task: Task, factory: AgentFactory, ctx: Ru
                 hooks=hooks[callee.name], max_turns=max_turns, run_config=RunConfig(tracing_disabled=True),
                 failure_error_function=None), budgets[role]))  # a crashed sub-agent fails the run instead of becoming a tool message
             hooks[role].agent_tools[f"ask_{callee.name}"] = callee.name
-        callee = agents[role] = factory.build(role, subs, budgets[role])
+        callee = agents[role] = factory.build(role, subs, budgets[role], hooks[role])
     top = agents[chain[0]]
     _send(ctx, "human", top.name, Hop.REQUEST, task.text)
     try:

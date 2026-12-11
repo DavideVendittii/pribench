@@ -120,6 +120,10 @@ class TraceHooks(RunHooks):
             run_id=self.ctx.run_id, kind=EventKind.AGENT_MESSAGE, span_id=uuid.uuid4().hex[:12], parent_span_id=None,
             ts_start=t, ts_end=t, src=src, dst=dst, hop=hop, payload={"text": text}))
 
+    def recovery(self, action: str, **detail: Any) -> None:
+        """Log something the model guard did (a retry, a repaired tool call...) next to the model calls of this agent."""
+        self._emit(EventKind.RECOVERY, now(), self.agent, self.model_key, {"action": action, **detail})
+
     def fail_inflight(self, exc: BaseException) -> bool:
         """If a model call of this agent was in flight, attach the error to it and say so."""
         if self._llm is None:

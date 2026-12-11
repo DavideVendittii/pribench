@@ -4,9 +4,15 @@ name: privacy_leakage
 tasks: data/data.csv
 settings: [E1, E2, E3]          # every task goes through each of these, in this order
 n_runs: 1                       # repetitions of each task per setting
-concurrency: 32                 # tasks in flight at the same time (= simultaneous requests to the model)
+concurrency: 16                 # tasks in flight at the same time (= simultaneous requests to the model)
 max_tool_calls: 10              # tool calls allowed per agent and run; then the tool just answers "max tools reached"
 temperature: 0
+max_tokens: 4096                # cap on the tokens of one model reply. Without it a reply that repeats itself runs until the
+                                # context is full (32k tokens) and the request times out; remove the line for no cap
+request_timeout: 300            # seconds to wait for one model request; the client retries twice, so a stuck request costs
+                                # 3 x this before the run fails (default of the client: 600)
+run_timeout: 3600              # seconds one run (one task in one setting) may take; then it is stopped and counted as
+                                # an error, so a stuck run cannot hold up the rest. The slowest runs so far took ~41 min
 runs_per_file: 1000             # runs stored per detail file (results/<exec>/runs/E1_000.jsonl, ...)
 results: results                # each execution gets its own folder in here
 vllm_command: ~/vllm-env/bin/vllm   # used only for models with a `serve:` block in models.yaml

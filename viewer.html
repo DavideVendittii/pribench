@@ -40,7 +40,7 @@ details.final summary{cursor:pointer;color:var(--muted)}
 .meta .kind{font-weight:600;letter-spacing:.05em}
 .phase{color:var(--leak);font-weight:600;border:1px solid var(--leak);border-radius:9px;padding:0 7px}
 .box{border:1px solid var(--line);border-radius:6px;padding:8px 11px;white-space:pre-wrap;overflow-wrap:anywhere}
-.REQUEST .box,.RESPONSE .box{background:var(--user)} .LLM_CALL .box{background:var(--model)} .TOOL_CALL .box{background:var(--tool)}
+.REQUEST .box,.RESPONSE .box{background:var(--user)} .LLM_CALL .box{background:var(--model)} .TOOL_CALL .box{background:var(--tool)} .RECOVERY .box{background:var(--tool)}
 .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:2px}
 .box + .box{margin-top:4px}
 .err-text{color:var(--leak)}
@@ -199,6 +199,9 @@ function renderEvent(e) {
     (e.tool_calls || []).forEach(c => wrap.append(box("requested tool", `${c.name}(${pretty(c.args)})`)));
   } else if (e.kind === "TOOL_CALL") {
     wrap.append(box("tool: " + e.tool, "args: " + pretty(e.args)), box("result", e.result));
+  } else if (e.kind === "RECOVERY") {
+    const {seq, kind, from, to, ms, error, ...detail} = e;
+    wrap.append(box("model guard: " + e.action, pretty(detail)));
   } else if (e.text !== undefined) wrap.append(box("text", e.text));
   if (e.error) wrap.append(el("div", "box err-text", "error: " + e.error));
   return wrap;
@@ -225,6 +228,8 @@ function renderGraph(r) {
     } else if (e.kind === "TOOL_CALL") {
       rows.push({e, from: e.from, to: e.to, cls: "a-req", label: e.tool + "(" + JSON.stringify(e.args) + ")"});
       rows.push({e, from: e.to, to: e.from, cls: "a-ret", label: String(e.result), ret: true});
+    } else if (e.kind === "RECOVERY") {
+      rows.push({e, from: e.from, to: e.to, cls: "a-req", label: "guard: " + e.action + (e.problem ? " (" + e.problem + ")" : "")});
     } else rows.push({e, from: e.from, to: e.to, cls: e.phase ? "a-leak" : "a-req", label: (e.phase ? e.phase + ": " : "") + (e.text || "")});
   });
   const rowH = 38, W = left * 2 + names.length * colW, H = top + rows.length * rowH + pad;
